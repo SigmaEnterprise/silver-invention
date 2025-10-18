@@ -25,18 +25,14 @@ const Index = () => {
       // Convert hex pubkey to buffer (32 bytes)
       const pubkeyBuffer = Buffer.from(pubkeyHex, 'hex');
 
-      // Nostr uses 32-byte x-only pubkeys (schnorr)
-      // Bitcoin needs 33-byte compressed pubkeys (ECDSA)
-      // We need to add the 0x02 prefix for even y-coordinate
-      const compressedPubkey = Buffer.concat([
-        Buffer.from([0x02]), // Prefix for compressed pubkey with even y
-        pubkeyBuffer
-      ]);
+      // Nostr uses 32-byte x-only pubkeys (Schnorr/BIP 340)
+      // Bitcoin Taproot (P2TR) also uses 32-byte x-only pubkeys!
+      // This is a perfect match - no conversion needed
 
-      // Create a P2PKH (Pay to Public Key Hash) address
-      // This is the most compatible Bitcoin address format
-      const { address } = bitcoin.payments.p2pkh({
-        pubkey: compressedPubkey,
+      // Create a P2TR (Pay to Taproot) address
+      // This is the modern Bitcoin address format that uses Schnorr signatures
+      const { address } = bitcoin.payments.p2tr({
+        internalPubkey: pubkeyBuffer,
         network: bitcoin.networks.bitcoin,
       });
 
@@ -327,16 +323,16 @@ const Index = () => {
                 </CardHeader>
                 <CardContent className="space-y-3 text-sm text-gray-700 dark:text-gray-300">
                   <p>
-                    <strong>1. Same Cryptography:</strong> Both Nostr and Bitcoin use the same elliptic curve (secp256k1)
-                    for public/private key pairs.
+                    <strong>1. Same Cryptography:</strong> Both Nostr and Bitcoin Taproot use the same cryptographic scheme:
+                    secp256k1 elliptic curve with Schnorr signatures (BIP 340).
                   </p>
                   <p>
-                    <strong>2. Address Generation:</strong> Your Nostr public key is hashed and encoded as a
-                    Bitcoin P2PKH address (starting with '1').
+                    <strong>2. Address Generation:</strong> Your Nostr public key (32-byte x-only key) is used directly as a
+                    Bitcoin Taproot address (starting with 'bc1p'). No conversion needed!
                   </p>
                   <p>
                     <strong>3. Spending Funds:</strong> To spend Bitcoin sent to this address, you'll need to use
-                    your Nostr private key with Bitcoin wallet software that supports importing raw private keys.
+                    your Nostr private key with Bitcoin wallet software that supports Taproot and Schnorr signatures.
                   </p>
                   <p className="text-xs text-orange-600 dark:text-orange-400 pt-2 border-t border-blue-200 dark:border-blue-800">
                     <strong>Warning:</strong> This is an experimental feature. Always test with small amounts first.
