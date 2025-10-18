@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Copy, Check, Bitcoin, KeyRound, RefreshCw, Wallet } from 'lucide-react';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import * as bitcoin from 'bitcoinjs-lib';
 import { useQuery } from '@tanstack/react-query';
 
