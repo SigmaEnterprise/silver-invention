@@ -20,13 +20,21 @@ const Index = () => {
   // Convert Nostr pubkey (hex) to Bitcoin address
   const getBitcoinAddress = (pubkeyHex: string): string => {
     try {
-      // Convert hex pubkey to buffer
+      // Convert hex pubkey to buffer (32 bytes)
       const pubkeyBuffer = Buffer.from(pubkeyHex, 'hex');
+
+      // Nostr uses 32-byte x-only pubkeys (schnorr)
+      // Bitcoin needs 33-byte compressed pubkeys (ECDSA)
+      // We need to add the 0x02 prefix for even y-coordinate
+      const compressedPubkey = Buffer.concat([
+        Buffer.from([0x02]), // Prefix for compressed pubkey with even y
+        pubkeyBuffer
+      ]);
 
       // Create a P2PKH (Pay to Public Key Hash) address
       // This is the most compatible Bitcoin address format
       const { address } = bitcoin.payments.p2pkh({
-        pubkey: pubkeyBuffer,
+        pubkey: compressedPubkey,
         network: bitcoin.networks.bitcoin,
       });
 
