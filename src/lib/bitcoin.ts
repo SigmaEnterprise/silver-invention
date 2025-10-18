@@ -141,12 +141,16 @@ export async function createBitcoinTransaction(
   feeRate: number
 ): Promise<{ txHex: string; fee: number }> {
   // Create key pair from private key
-  const keyPair = getECPair().fromPrivateKey(Buffer.from(privateKeyHex, 'hex'));
-  const publicKey = keyPair.publicKey.slice(1, 33); // x-only pubkey (32 bytes)
+  const privateKeyBuffer = Buffer.from(privateKeyHex, 'hex');
+  const keyPair = getECPair().fromPrivateKey(privateKeyBuffer);
+
+  // Get x-only public key (32 bytes) for Taproot
+  // Remove the first byte (compression flag) from the 33-byte compressed pubkey
+  const internalPubkey = keyPair.publicKey.slice(1, 33);
 
   // Get sender's address for change
   const { address: changeAddress } = bitcoin.payments.p2tr({
-    internalPubkey: publicKey,
+    internalPubkey,
     network: bitcoin.networks.bitcoin,
   });
 
@@ -165,12 +169,12 @@ export async function createBitcoinTransaction(
       index: utxo.vout,
       witnessUtxo: {
         script: bitcoin.payments.p2tr({
-          internalPubkey: publicKey,
+          internalPubkey,
           network: bitcoin.networks.bitcoin,
         }).output!,
         value: BigInt(utxo.value),
       },
-      tapInternalKey: publicKey,
+      tapInternalKey: internalPubkey,
     });
 
     totalInput += utxo.value;
@@ -205,9 +209,15 @@ export async function createBitcoinTransaction(
     });
   }
 
+  // Create a Taproot signer
+  // For Taproot key-path spending, we need to tweak the private key
+  const tweakedSigner = keyPair.tweak(
+    bitcoin.crypto.taggedHash('TapTweak', internalPubkey)
+  );
+
   // Sign all inputs
   for (let i = 0; i < utxos.length; i++) {
-    psbt.signInput(i, keyPair);
+    psbt.signInput(i, tweakedSigner);
   }
 
   // Finalize and extract transaction
