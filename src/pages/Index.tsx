@@ -1,22 +1,233 @@
 import { useSeoMeta } from '@unhead/react';
-
-// FIXME: Update this page (the content is just a fallback if you fail to update the page)
+import { useCurrentUser } from '@/hooks/useCurrentUser';
+import { LoginArea } from '@/components/auth/LoginArea';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Copy, Check, Bitcoin, KeyRound } from 'lucide-react';
+import { useState } from 'react';
+import * as bitcoin from 'bitcoinjs-lib';
 
 const Index = () => {
   useSeoMeta({
-    title: 'Welcome to Your Blank App',
-    description: 'A modern Nostr client application built with React, TailwindCSS, and Nostrify.',
+    title: 'Nostr to Bitcoin Address Converter',
+    description: 'Convert your Nostr public key to a Bitcoin address for receiving payments.',
   });
 
+  const { user } = useCurrentUser();
+  const [copiedAddress, setCopiedAddress] = useState(false);
+  const [copiedPubkey, setCopiedPubkey] = useState(false);
+
+  // Convert Nostr pubkey (hex) to Bitcoin address
+  const getBitcoinAddress = (pubkeyHex: string): string => {
+    try {
+      // Convert hex pubkey to buffer
+      const pubkeyBuffer = Buffer.from(pubkeyHex, 'hex');
+
+      // Create a P2PKH (Pay to Public Key Hash) address
+      // This is the most compatible Bitcoin address format
+      const { address } = bitcoin.payments.p2pkh({
+        pubkey: pubkeyBuffer,
+        network: bitcoin.networks.bitcoin,
+      });
+
+      return address || '';
+    } catch (error) {
+      console.error('Error generating Bitcoin address:', error);
+      return '';
+    }
+  };
+
+  const bitcoinAddress = user ? getBitcoinAddress(user.pubkey) : '';
+
+  const copyToClipboard = async (text: string, type: 'address' | 'pubkey') => {
+    try {
+      await navigator.clipboard.writeText(text);
+      if (type === 'address') {
+        setCopiedAddress(true);
+        setTimeout(() => setCopiedAddress(false), 2000);
+      } else {
+        setCopiedPubkey(true);
+        setTimeout(() => setCopiedPubkey(false), 2000);
+      }
+    } catch (error) {
+      console.error('Failed to copy:', error);
+    }
+  };
+
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-100 dark:bg-gray-900">
-      <div className="text-center">
-        <h1 className="text-4xl font-bold mb-4 text-gray-900 dark:text-gray-100">
-          Welcome to Your Blank App
-        </h1>
-        <p className="text-xl text-gray-600 dark:text-gray-400">
-          Start building your amazing project here!
-        </p>
+    <div className="min-h-screen bg-gradient-to-br from-orange-50 via-white to-purple-50 dark:from-gray-950 dark:via-gray-900 dark:to-purple-950">
+      {/* Hero Section */}
+      <div className="container mx-auto px-4 py-16">
+        <div className="text-center max-w-3xl mx-auto mb-12">
+          <div className="flex justify-center mb-6">
+            <div className="relative">
+              <div className="absolute inset-0 bg-gradient-to-r from-orange-400 to-purple-600 rounded-full blur-xl opacity-50 animate-pulse"></div>
+              <div className="relative bg-white dark:bg-gray-800 p-6 rounded-full shadow-2xl">
+                <Bitcoin className="w-16 h-16 text-orange-500" />
+              </div>
+            </div>
+          </div>
+
+          <h1 className="text-5xl md:text-6xl font-bold mb-6 bg-clip-text text-transparent bg-gradient-to-r from-orange-600 to-purple-600">
+            Nostr to Bitcoin
+          </h1>
+          <p className="text-xl text-gray-600 dark:text-gray-300 mb-4">
+            Transform your Nostr identity into a Bitcoin address
+          </p>
+          <p className="text-sm text-gray-500 dark:text-gray-400 max-w-2xl mx-auto">
+            Your Nostr public key can be used as a Bitcoin public key, allowing you to receive Bitcoin payments directly to your Nostr identity.
+          </p>
+        </div>
+
+        {/* Main Content */}
+        <div className="max-w-2xl mx-auto">
+          {!user ? (
+            <Card className="border-2 border-dashed border-gray-300 dark:border-gray-700 shadow-xl">
+              <CardHeader className="text-center pb-4">
+                <CardTitle className="text-2xl flex items-center justify-center gap-2">
+                  <KeyRound className="w-6 h-6 text-purple-600" />
+                  Get Started
+                </CardTitle>
+                <CardDescription className="text-base">
+                  Log in with your Nostr account to generate your Bitcoin address
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="flex justify-center pb-8">
+                <LoginArea className="max-w-sm w-full" />
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="space-y-6">
+              {/* Bitcoin Address Card */}
+              <Card className="shadow-2xl border-2 border-orange-200 dark:border-orange-900">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-2xl">
+                    <Bitcoin className="w-6 h-6 text-orange-500" />
+                    Your Bitcoin Address
+                  </CardTitle>
+                  <CardDescription>
+                    Send Bitcoin to this address derived from your Nostr public key
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="bg-gradient-to-r from-orange-50 to-purple-50 dark:from-gray-800 dark:to-gray-800 p-6 rounded-lg border-2 border-orange-300 dark:border-orange-800">
+                    <p className="font-mono text-lg break-all text-center text-gray-900 dark:text-gray-100">
+                      {bitcoinAddress}
+                    </p>
+                  </div>
+
+                  <Button
+                    onClick={() => copyToClipboard(bitcoinAddress, 'address')}
+                    className="w-full bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white shadow-lg"
+                    size="lg"
+                  >
+                    {copiedAddress ? (
+                      <>
+                        <Check className="w-4 h-4 mr-2" />
+                        Copied!
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-4 h-4 mr-2" />
+                        Copy Bitcoin Address
+                      </>
+                    )}
+                  </Button>
+
+                  <div className="pt-4 border-t border-gray-200 dark:border-gray-700">
+                    <p className="text-xs text-gray-500 dark:text-gray-400 text-center">
+                      ⚠️ <strong>Important:</strong> Make sure you have access to your Nostr private key to spend these funds.
+                      The same key pair works for both Nostr and Bitcoin.
+                    </p>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Nostr Pubkey Card */}
+              <Card className="shadow-xl border-2 border-purple-200 dark:border-purple-900">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <KeyRound className="w-5 h-5 text-purple-600" />
+                    Your Nostr Public Key
+                  </CardTitle>
+                  <CardDescription>
+                    This is your Nostr identity (hex format)
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="bg-gray-50 dark:bg-gray-800 p-4 rounded-lg border border-gray-200 dark:border-gray-700">
+                    <p className="font-mono text-sm break-all text-gray-700 dark:text-gray-300">
+                      {user.pubkey}
+                    </p>
+                  </div>
+
+                  <Button
+                    onClick={() => copyToClipboard(user.pubkey, 'pubkey')}
+                    variant="outline"
+                    className="w-full"
+                  >
+                    {copiedPubkey ? (
+                      <>
+                        <Check className="w-4 h-4 mr-2" />
+                        Copied!
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-4 h-4 mr-2" />
+                        Copy Public Key
+                      </>
+                    )}
+                  </Button>
+                </CardContent>
+              </Card>
+
+              {/* How it Works */}
+              <Card className="shadow-lg bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-gray-800 dark:to-gray-900 border-blue-200 dark:border-blue-900">
+                <CardHeader>
+                  <CardTitle className="text-lg">How It Works</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3 text-sm text-gray-700 dark:text-gray-300">
+                  <p>
+                    <strong>1. Same Cryptography:</strong> Both Nostr and Bitcoin use the same elliptic curve (secp256k1)
+                    for public/private key pairs.
+                  </p>
+                  <p>
+                    <strong>2. Address Generation:</strong> Your Nostr public key is hashed and encoded as a
+                    Bitcoin P2PKH address (starting with '1').
+                  </p>
+                  <p>
+                    <strong>3. Spending Funds:</strong> To spend Bitcoin sent to this address, you'll need to use
+                    your Nostr private key with Bitcoin wallet software that supports importing raw private keys.
+                  </p>
+                  <p className="text-xs text-orange-600 dark:text-orange-400 pt-2 border-t border-blue-200 dark:border-blue-800">
+                    <strong>Warning:</strong> This is an experimental feature. Always test with small amounts first.
+                    Ensure you have secure backups of your Nostr private key.
+                  </p>
+                </CardContent>
+              </Card>
+
+              {/* Account Switcher */}
+              <div className="flex justify-center pt-4">
+                <LoginArea className="max-w-sm w-full" />
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="text-center mt-16 text-sm text-gray-500 dark:text-gray-400">
+          <p>
+            Vibed with{' '}
+            <a
+              href="https://soapbox.pub/mkstack"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-purple-600 hover:text-purple-700 dark:text-purple-400 dark:hover:text-purple-300 font-semibold"
+            >
+              MKStack
+            </a>
+          </p>
+        </div>
       </div>
     </div>
   );
