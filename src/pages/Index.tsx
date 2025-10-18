@@ -61,11 +61,21 @@ const Index = () => {
       }
 
       const data = await response.json();
+
+      // Confirmed balance (from blockchain)
+      const confirmedBalance = data.chain_stats.funded_txo_sum - data.chain_stats.spent_txo_sum;
+
+      // Pending balance (from mempool - unconfirmed transactions)
+      const pendingBalance = data.mempool_stats.funded_txo_sum - data.mempool_stats.spent_txo_sum;
+
       return {
-        balance: data.chain_stats.funded_txo_sum - data.chain_stats.spent_txo_sum, // in satoshis
+        balance: confirmedBalance, // confirmed only
+        pendingBalance: pendingBalance, // pending/unconfirmed
+        totalBalance: confirmedBalance + pendingBalance, // total including pending
         totalReceived: data.chain_stats.funded_txo_sum,
         totalSent: data.chain_stats.spent_txo_sum,
         txCount: data.chain_stats.tx_count,
+        pendingTxCount: data.mempool_stats.tx_count,
       };
     },
     enabled: !!bitcoinAddress,
@@ -173,13 +183,29 @@ const Index = () => {
                   ) : addressData ? (
                     <>
                       <div className="bg-white dark:bg-gray-800 p-6 rounded-lg border-2 border-green-300 dark:border-green-800">
-                        <div className="text-center">
-                          <div className="text-4xl font-bold text-green-600 dark:text-green-400 mb-1">
-                            {satsToBTC(addressData.balance)} BTC
+                        <div className="text-center space-y-3">
+                          <div>
+                            <div className="text-4xl font-bold text-green-600 dark:text-green-400 mb-1">
+                              {satsToBTC(addressData.totalBalance)} BTC
+                            </div>
+                            <div className="text-sm text-gray-600 dark:text-gray-400">
+                              {addressData.totalBalance.toLocaleString()} satoshis
+                            </div>
                           </div>
-                          <div className="text-sm text-gray-600 dark:text-gray-400">
-                            {addressData.balance.toLocaleString()} satoshis
-                          </div>
+
+                          {addressData.pendingBalance > 0 && (
+                            <div className="pt-3 border-t border-gray-200 dark:border-gray-700">
+                              <div className="flex items-center justify-center gap-4 text-sm">
+                                <div className="text-green-700 dark:text-green-300">
+                                  <span className="font-medium">Confirmed:</span> {satsToBTC(addressData.balance)} BTC
+                                </div>
+                                <div className="text-orange-600 dark:text-orange-400 flex items-center gap-1">
+                                  <RefreshCw className="w-3 h-3 animate-spin" />
+                                  <span className="font-medium">Pending:</span> {satsToBTC(addressData.pendingBalance)} BTC
+                                </div>
+                              </div>
+                            </div>
+                          )}
                         </div>
                       </div>
 
@@ -200,6 +226,9 @@ const Index = () => {
                           <div className="text-xs text-gray-600 dark:text-gray-400 mb-1">Transactions</div>
                           <div className="text-sm font-semibold text-gray-900 dark:text-gray-100">
                             {addressData.txCount}
+                            {addressData.pendingTxCount > 0 && (
+                              <span className="text-orange-600 dark:text-orange-400"> (+{addressData.pendingTxCount})</span>
+                            )}
                           </div>
                         </div>
                       </div>
