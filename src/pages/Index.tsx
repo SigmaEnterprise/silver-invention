@@ -4,10 +4,12 @@ import { LoginArea } from '@/components/auth/LoginArea';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Copy, Check, Bitcoin, KeyRound, RefreshCw, Wallet } from 'lucide-react';
+import { Copy, Check, Bitcoin, KeyRound, RefreshCw, Wallet, Send } from 'lucide-react';
 import { useState } from 'react';
 import * as bitcoin from 'bitcoinjs-lib';
 import { useQuery } from '@tanstack/react-query';
+import { SendBitcoinDialog } from '@/components/SendBitcoinDialog';
+import { useNsecAccess } from '@/hooks/useNsecAccess';
 
 const Index = () => {
   useSeoMeta({
@@ -16,8 +18,10 @@ const Index = () => {
   });
 
   const { user } = useCurrentUser();
+  const { hasNsecAccess } = useNsecAccess();
   const [copiedAddress, setCopiedAddress] = useState(false);
   const [copiedPubkey, setCopiedPubkey] = useState(false);
+  const [isSendDialogOpen, setIsSendDialogOpen] = useState(false);
 
   // Convert Nostr pubkey (hex) to Bitcoin address
   const getBitcoinAddress = (pubkeyHex: string): string => {
@@ -228,10 +232,34 @@ const Index = () => {
                           </div>
                         </div>
                       </div>
+
+                      {/* Send Bitcoin Button */}
+                      <div className="pt-4 border-t border-gray-200 dark:border-gray-700">
+                        <Button
+                          onClick={() => setIsSendDialogOpen(true)}
+                          disabled={!hasNsecAccess || (addressData?.totalBalance || 0) === 0}
+                          className="w-full bg-gradient-to-r from-orange-500 to-red-600 hover:from-orange-600 hover:to-red-700 text-white shadow-lg"
+                          size="lg"
+                        >
+                          <Send className="w-4 h-4 mr-2" />
+                          Send Bitcoin
+                        </Button>
+                        {!hasNsecAccess && (
+                          <p className="text-xs text-center text-gray-500 dark:text-gray-400 mt-2">
+                            ⚠️ Sending requires nsec login
+                          </p>
+                        )}
+                      </div>
                     </>
                   ) : null}
                 </CardContent>
               </Card>
+
+              {/* Send Bitcoin Dialog */}
+              <SendBitcoinDialog
+                isOpen={isSendDialogOpen}
+                onClose={() => setIsSendDialogOpen(false)}
+              />
 
               {/* Bitcoin Address Card */}
               <Card className="shadow-2xl border-2 border-orange-200 dark:border-orange-900">
