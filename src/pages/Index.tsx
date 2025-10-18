@@ -3,9 +3,11 @@ import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { LoginArea } from '@/components/auth/LoginArea';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Copy, Check, Bitcoin, KeyRound } from 'lucide-react';
-import { useState } from 'react';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Copy, Check, Bitcoin, KeyRound, RefreshCw, Wallet } from 'lucide-react';
+import { useState, useEffect } from 'react';
 import * as bitcoin from 'bitcoinjs-lib';
+import { useQuery } from '@tanstack/react-query';
 
 const Index = () => {
   useSeoMeta({
@@ -46,6 +48,32 @@ const Index = () => {
   };
 
   const bitcoinAddress = user ? getBitcoinAddress(user.pubkey) : '';
+
+  // Fetch Bitcoin balance and transaction data from Blockstream API
+  const { data: addressData, isLoading: isLoadingBalance, error: balanceError, refetch: refetchBalance } = useQuery({
+    queryKey: ['bitcoin-balance', bitcoinAddress],
+    queryFn: async () => {
+      if (!bitcoinAddress) return null;
+
+      const response = await fetch(`https://blockstream.info/api/address/${bitcoinAddress}`);
+      if (!response.ok) {
+        throw new Error('Failed to fetch balance');
+      }
+
+      const data = await response.json();
+      return {
+        balance: data.chain_stats.funded_txo_sum - data.chain_stats.spent_txo_sum, // in satoshis
+        totalReceived: data.chain_stats.funded_txo_sum,
+        totalSent: data.chain_stats.spent_txo_sum,
+        txCount: data.chain_stats.tx_count,
+      };
+    },
+    enabled: !!bitcoinAddress,
+    refetchInterval: 30000, // Refresh every 30 seconds
+  });
+
+  // Convert satoshis to BTC
+  const satsToBTC = (sats: number) => (sats / 100000000).toFixed(8);
 
   const copyToClipboard = async (text: string, type: 'address' | 'pubkey') => {
     try {
@@ -106,6 +134,80 @@ const Index = () => {
             </Card>
           ) : (
             <div className="space-y-6">
+              {/* Balance Card */}
+              <Card className="shadow-2xl border-2 border-green-200 dark:border-green-900 bg-gradient-to-br from-green-50 to-emerald-50 dark:from-gray-800 dark:to-gray-900">
+                <CardHeader>
+                  <div className="flex items-center justify-between">
+                    <CardTitle className="flex items-center gap-2 text-2xl">
+                      <Wallet className="w-6 h-6 text-green-600" />
+                      Balance
+                    </CardTitle>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => refetchBalance()}
+                      disabled={isLoadingBalance}
+                      className="h-8 w-8 p-0"
+                    >
+                      <RefreshCw className={`w-4 h-4 ${isLoadingBalance ? 'animate-spin' : ''}`} />
+                    </Button>
+                  </div>
+                  <CardDescription>
+                    Live balance from the Bitcoin blockchain
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {isLoadingBalance ? (
+                    <div className="space-y-3">
+                      <Skeleton className="h-16 w-full" />
+                      <div className="grid grid-cols-3 gap-4">
+                        <Skeleton className="h-12 w-full" />
+                        <Skeleton className="h-12 w-full" />
+                        <Skeleton className="h-12 w-full" />
+                      </div>
+                    </div>
+                  ) : balanceError ? (
+                    <div className="text-center py-4 text-red-600 dark:text-red-400">
+                      <p className="text-sm">Failed to fetch balance. Please try again.</p>
+                    </div>
+                  ) : addressData ? (
+                    <>
+                      <div className="bg-white dark:bg-gray-800 p-6 rounded-lg border-2 border-green-300 dark:border-green-800">
+                        <div className="text-center">
+                          <div className="text-4xl font-bold text-green-600 dark:text-green-400 mb-1">
+                            {satsToBTC(addressData.balance)} BTC
+                          </div>
+                          <div className="text-sm text-gray-600 dark:text-gray-400">
+                            {addressData.balance.toLocaleString()} satoshis
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-3 text-center">
+                        <div className="bg-white dark:bg-gray-800 p-3 rounded-lg border border-gray-200 dark:border-gray-700">
+                          <div className="text-xs text-gray-600 dark:text-gray-400 mb-1">Received</div>
+                          <div className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                            {satsToBTC(addressData.totalReceived)}
+                          </div>
+                        </div>
+                        <div className="bg-white dark:bg-gray-800 p-3 rounded-lg border border-gray-200 dark:border-gray-700">
+                          <div className="text-xs text-gray-600 dark:text-gray-400 mb-1">Sent</div>
+                          <div className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                            {satsToBTC(addressData.totalSent)}
+                          </div>
+                        </div>
+                        <div className="bg-white dark:bg-gray-800 p-3 rounded-lg border border-gray-200 dark:border-gray-700">
+                          <div className="text-xs text-gray-600 dark:text-gray-400 mb-1">Transactions</div>
+                          <div className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                            {addressData.txCount}
+                          </div>
+                        </div>
+                      </div>
+                    </>
+                  ) : null}
+                </CardContent>
+              </Card>
+
               {/* Bitcoin Address Card */}
               <Card className="shadow-2xl border-2 border-orange-200 dark:border-orange-900">
                 <CardHeader>
